@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Square Code</title>
+<style>
+:root
+{
+  --bg:#f4f5fb;
+  --card:#fff;
+  --ink:#1c2140;
+  --mute:#626885;
+  --line:#dcdfee;
+  --acc:#4b49d6;
+  --hot:#ffd66b
+}
+@media(prefers-color-scheme:dark)
+{
+  :root
+  {
+    --bg:#10122a;
+    --card:#1a1d3b;
+    --ink:#eef0ff;
+    --mute:#a3a8cc;
+    --line:#31365f;
+    --acc:#8f8dff;
+    --hot:#8a6a10
+  }
+}
+*
+{
+  box-sizing:border-box
+}
+body
+{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:16px/1.5 system-ui,sans-serif
+}
+main
+{
+  max-width:680px;
+  margin:auto;
+  padding:32px 16px
+}
+h1
+{
+  margin:0;
+  font-size:2rem
+}
+p
+{
+  color:var(--mute);
+  margin:6px 0 20px
+}
+.card
+{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:18px;
+  margin-bottom:16px
+}
+button
+{
+  font:inherit;
+  cursor:pointer;
+  border:1px solid var(--line);
+  background:var(--card);
+  color:var(--ink);
+  border-radius:8px;
+  padding:8px 16px
+}
+button.on
+{
+  background:var(--acc);
+  border-color:var(--acc);
+  color:var(--card)
+}
+button:disabled
+{
+  opacity:.45;
+  cursor:default
+}
+.row
+{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  align-items:center
+}
+label
+{
+  display:block;
+  font-weight:600;
+  margin:14px 0 6px
+}
+input
+{
+  width:100%;
+  font:1rem ui-monospace,monospace;
+  padding:12px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--ink)
+}
+small
+{
+  color:var(--mute)
+}
+output
+{
+  display:block;
+  font:1.15rem ui-monospace,monospace;
+  min-height:1.6em;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  margin-bottom:12px
+}
+#grid
+{
+  display:grid;
+  gap:4px;
+  grid-template-columns: repeat(3, 1fr);
+  justify-content:center
+}
+[hidden]
+{
+  display:none
+}
+#grid div
+{
+  aspect-ratio:1;
+  width:100%;
+  display:grid;
+  place-items:center;
+  border:1px solid var(--line);
+  border-radius:6px;
+  font-family:ui-monospace,monospace;
+  transition:background .2s
+}
+#grid div.hot
+{
+  background:var(--hot)
+  }
+</style>
+</head>
+<body>
+<main>
+<h1>Square Code</h1>
+
+<section class="card">
+  <div class="row">
+    <button id="enc" class="on">Encode</button>
+    <button id="dec">Decode</button>
+  </div>
+  <label for="in" id="inLabel">Your message</label>
+  <input id="in" autocomplete="off" spellcheck="false">
+  <small id="info"></small>
+  <label for="out" id="outLabel">Encoded message</label>
+  <output id="out"></output>
+  <div class="row">
+    <button id="copy">Copy</button>
+    <button id="play">Show how it works</button>
+  </div>
+</section>
+
+<section class="card" id="gridCard" hidden>
+  <div id="grid"></div>
+</section>
+</main>
+<script>
+const MAX = 81;
+const $ = id => document.getElementById(id);
+let mode = 'enc', timer;
+
+
+function encode(msg) {
+  const s = msg.replace(/ /g, '');
+  const n = Math.ceil(Math.sqrt(s.length));
+  const words = [];
+  for (let j = 0; j < n; j++) {
+    let w = '';
+    for (let k = j; k < s.length; k += n) w += s[k];
+    if (w) words.push(w);
+  }
+  return { plain: s, side: n, text: words.join(' ') };
+}
+
+// Reverse: read across the columns. Returns null if the text is not a valid square code.
+function decode(code) {
+  const words = code.trim().split(/ +/);
+  let s = '';
+  for (let i = 0; i < words[0].length; i++)
+    for (const w of words) s += w[i] || '';
+  return encode(s).text === words.join(' ') ? s : null;
+}
+
+function drawGrid(plain, n) {
+  const g = $('grid');
+  g.replaceChildren();
+  g.style.gridTemplateColumns = `repeat(${n}, minmax(0, 44px))`;
+  for (let k = 0; k < n * n; k++) {
+    const d = document.createElement('div');
+    d.textContent = plain[k] || '';
+    g.append(d);
+  }
+}
+
+function update() {
+  clearInterval(timer);
+  const v = $('in').value;
+  let plain = '', result = '', error = '';
+  if (/[^\x20-\x7e]/.test(v)) error = 'Use English letters, numbers and punctuation only.';
+  else if (v.trim()) {
+    if (mode === 'enc') {
+      ({ plain, text: result } = encode(v));
+    } else {
+      const s = decode(v);
+      if (s === null) error = 'This does not look like a square code. Check the spaces.';
+      else if (s.length > MAX) error = `Too long: the limit is ${MAX} characters.`;
+      else plain = result = s;
+    }
+  }
+  const n = Math.ceil(Math.sqrt(plain.length));
+  $('info').textContent = error || (plain ? `${plain.length} characters in a ${n} × ${n} square` : '');
+  $('out').textContent = result;
+  $('copy').disabled = $('play').disabled = !result;
+  $('gridCard').hidden = true;
+  drawGrid(plain, n);
+}
+
+function setMode(m) {
+  mode = m;
+  const e = m === 'enc';
+  $('enc').className = e ? 'on' : '';
+  $('dec').className = e ? '' : 'on';
+  $('inLabel').textContent = e ? 'Your message' : 'Encoded message (keep the spaces)';
+  $('outLabel').textContent = e ? 'Encoded message' : 'Decoded message (original spaces cannot be recovered)';
+  $('in').maxLength = e ? MAX : MAX + 10;
+  $('in').placeholder = e ? 'have a nice day' : 'hae and via ecy';
+  $('in').value = '';
+  $('copy').textContent = 'Copy';
+  update();
+}
+
+$('enc').onclick = () => setMode('enc');
+$('dec').onclick = () => setMode('dec');
+$('in').oninput = () => { $('copy').textContent = 'Copy'; update(); };
+$('copy').onclick = () => navigator.clipboard.writeText($('out').textContent)
+  .then(() => $('copy').textContent = 'Copied', () => $('copy').textContent = 'Select the text to copy');
+$('play').onclick = () => {
+  clearInterval(timer);
+  $('gridCard').hidden = false;
+  const cells = [...$('grid').children], n = Math.sqrt(cells.length);
+  let col = 0;
+  const step = () => {
+    cells.forEach((c, k) => c.classList.toggle('hot', k % n === col));
+    if (col++ >= n) clearInterval(timer);
+  };
+  step();
+  timer = setInterval(step, 700);
+};
+setMode('enc');
+</script>
+</body>
+</html>
